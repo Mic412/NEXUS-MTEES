@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#020812">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEXUS">
+<title>NEXUS v2 — Full Loop Property Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+:root{
+  --bg:#020812;--bg2:#060F1E;--bg3:#0A1628;--bg4:#0F1E35;--bg5:#162540;
+  --accent:#00C2FF;--accent2:#0098CC;
+  --gold:#FFB400;--gold2:#CC9000;
+  --green:#00E676;--green2:#00B85E;
+  --red:#FF3D5A;--orange:#FF7043;--purple:#C044FF;
+  --border:rgba(0,194,255,0.1);--border2:rgba(0,194,255,0.22);
+  --text:#D0E0F0;--text2:#7090B0;--text3:#3A5070;
+  --hi:rgba(0,194,255,0.06);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 20% 0%,rgba(0,194,255,0.06) 0%,transparent 55%),radial-gradient(ellipse 60% 50% at 80% 100%,rgba(192,68,255,0.04) 0%,transparent 55%);pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,194,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(0,194,255,0.02) 1px,transparent 1px);background-size:55px 55px;pointer-events:none;z-index:0;animation:gs 25s linear infinite;}
+@keyframes gs{from{background-position:0 0}to{background-position:55px 55px}}
+#app{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* AUTH */
+#authScreen{display:flex;align-items:center;justify-content:center;height:100vh;padding:20px;}
+.auth-card{background:linear-gradient(145deg,var(--bg2),var(--bg3));border:1px solid var(--border2);border-radius:20px;padding:34px 28px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,0.6),0 0 30px rgba(0,194,255,0.1);animation:aIn .5s cubic-bezier(.34,1.56,.64,1);}
+@keyframes aIn{from{opacity:0;transform:translateY(30px) scale(.96)}to{opacity:1;transform:none}}
+.auth-logo-text{font-size:2.2rem;font-weight:800;letter-spacing:.2em;background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-align:center;}
+.auth-logo-sub{font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--text3);letter-spacing:.16em;text-align:center;margin-top:4px;margin-bottom:24px;}
+.auth-tabs{display:flex;gap:4px;background:var(--bg4);border-radius:10px;padding:4px;margin-bottom:20px;}
+.auth-tab{flex:1;padding:8px;text-align:center;border-radius:7px;cursor:pointer;font-size:.82rem;font-weight:600;color:var(--text2);transition:all .2s;border:none;background:transparent;}
+.auth-tab.active{background:var(--bg5);color:var(--accent);}
+.fg{margin-bottom:13px;}
+.fl{font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--text2);letter-spacing:.1em;margin-bottom:5px;display:block;}
+.fi{width:100%;background:var(--bg4);border:1px solid var(--border);border-radius:9px;padding:11px 14px;color:var(--text);font-family:'Outfit',sans-serif;font-size:.86rem;outline:none;transition:all .2s;}
+.fi:focus{border-color:var(--border2);}
+.fi::placeholder{color:var(--text3);}
+.auth-btn{width:100%;padding:13px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-family:'Outfit',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:all .25s;margin-top:4px;}
+.auth-btn:hover{box-shadow:0 4px 20px rgba(0,194,255,.35);transform:translateY(-1px);}
+.auth-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.auth-err{background:rgba(255,61,90,.1);border:1px solid rgba(255,61,90,.25);border-radius:8px;padding:10px 14px;font-size:.76rem;color:var(--red);margin-bottom:12px;display:none;}
+.auth-sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:.66rem;color:var(--text3);display:flex;align-items:center;gap:7px;line-height:1.5;}
+
+/* SHELL */
+#mainApp{display:none;height:100vh;flex-direction:column;overflow:hidden;}
+#mainApp.active{display:flex;}
+.topbar{background:rgba(6,15,30,.96);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 14px;height:54px;display:flex;align-items:center;gap:10px;flex-shrink:0;z-index:100;}
+.topbar-logo{font-size:1.05rem;font-weight:800;letter-spacing:.15em;background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.topbar-v{font-family:'JetBrains Mono',monospace;font-size:.55rem;color:var(--text3);margin-top:2px;}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.u-av{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;}
+.so-btn{background:none;border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text3);font-size:.62rem;cursor:pointer;font-family:'JetBrains Mono',monospace;transition:all .2s;}
+.so-btn:hover{color:var(--red);border-color:rgba(255,61,90,.3);}
+.content-area{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;}
+.content-area::-webkit-scrollbar{width:3px;}
+.content-area::-webkit-scrollbar-thumb{background:var(--bg5);}
+.screen{display:none;padding:14px;min-height:100%;}
+.screen.active{display:block;}
+.bottom-nav{background:rgba(6,15,30,.96);backdrop-filter:blur(20px);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(6,1fr);padding:6px 0 max(6px,env(safe-area-inset-bottom));flex-shrink:0;z-index:100;}
+.nb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;cursor:pointer;border:none;background:none;transition:all .2s;position:relative;}
+.nb-icon{font-size:1.15rem;transition:transform .2s;}
+.nb-lbl{font-family:'JetBrains Mono',monospace;font-size:.44rem;color:var(--text3);letter-spacing:.06em;}
+.nb.active .nb-lbl{color:var(--accent);}
+.nb.active .nb-icon{transform:translateY(-2px);}
+.nb-badge{position:absolute;top:3px;right:calc(50% - 15px);background:var(--red);color:#fff;font-size:.48rem;font-weight:700;width:13px;height:13px;border-radius:50%;display:none;align-items:center;justify-content:center;}
+.nb-badge.show{display:flex;}
+
+/* SHARED */
+.sec-title{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--text2);letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.sec-title::after{content:'';flex:1;height:1px;background:var(--border);}
+.card{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border);border-radius:13px;padding:14px;margin-bottom:10px;}
+.card:hover{border-color:var(--border2);}
+.btn{padding:9px 16px;border-radius:8px;border:none;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.8rem;font-weight:600;transition:all .2s;}
+.btn-accent{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;}
+.btn-accent:hover{box-shadow:0 3px 14px rgba(0,194,255,.3);}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000;}
+.btn-gold:hover{box-shadow:0 3px 14px rgba(255,180,0,.3);}
+.btn-green{background:rgba(0,230,118,.1);color:var(--green);border:1px solid rgba(0,230,118,.2);}
+.btn-ghost{background:var(--bg5);color:var(--text2);border:1px solid var(--border);}
+.btn-red{background:rgba(255,61,90,.1);color:var(--red);border:1px solid rgba(255,61,90,.2);}
+.btn-purple{background:rgba(192,68,255,.1);color:var(--purple);border:1px solid rgba(192,68,255,.2);}
+.btn-full{width:100%;text-align:center;}
+.inp{width:100%;background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:'Outfit',sans-serif;font-size:.82rem;outline:none;transition:all .2s;}
+.inp:focus{border-color:var(--border2);}
+.inp::placeholder{color:var(--text3);}
+.inp-lbl{font-family:'JetBrains Mono',monospace;font-size:.55rem;color:var(--text3);letter-spacing:.1em;margin-bottom:4px;display:block;}
+.inp-wrap{margin-bottom:10px;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;}
+.empty{text-align:center;padding:36px 16px;font-size:.76rem;color:var(--text3);}
+.empty-ico{font-size:2.2rem;display:block;margin-bottom:8px;}
+.mono{font-family:'JetBrains Mono',monospace;}
+.tag{font-family:'JetBrains Mono',monospace;font-size:.55rem;padding:2px 7px;border-radius:4px;font-weight:700;}
+.tag-hi{background:rgba(255,61,90,.12);color:var(--red);border:1px solid rgba(255,61,90,.25);}
+.tag-med{background:rgba(255,180,0,.1);color:var(--gold);border:1px solid rgba(255,180,0,.2);}
+.tag-lo{background:rgba(0,194,255,.08);color:var(--accent);border:1px solid var(--border2);}
+.tag-found{background:rgba(0,194,255,.08);color:var(--accent);border:1px solid var(--border2);}
+.tag-contacted{background:rgba(255,180,0,.1);color:var(--gold);border:1px solid rgba(255,180,0,.2);}
+.tag-agreed{background:rgba(192,68,255,.1);color:var(--purple);border:1px solid rgba(192,68,255,.2);}
+.tag-claimed{background:rgba(0,230,118,.08);color:var(--green);border:1px solid rgba(0,230,118,.2);}
+.tag-paid{background:rgba(0,230,118,.15);color:var(--green);border:1px solid rgba(0,230,118,.3);}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:18px;}
+.kpi{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border);border-radius:12px;padding:13px;}
+.kpi-val{font-size:1.55rem;font-weight:800;font-family:'JetBrains Mono',monospace;}
+.kpi-lbl{font-size:.62rem;color:var(--text2);margin-top:2px;}
+
+/* STATE DATABASES SCREEN */
+.state-db-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.state-db-card{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;transition:all .2s;text-align:center;}
+.state-db-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.state-flag{font-size:1.8rem;display:block;margin-bottom:6px;}
+.state-name{font-weight:700;font-size:.9rem;}
+.state-url{font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--text3);margin-top:3px;word-break:break-all;}
+.state-open-btn{margin-top:10px;width:100%;padding:8px;background:rgba(0,194,255,.08);border:1px solid var(--border2);border-radius:7px;color:var(--accent);font-size:.75rem;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;}
+.state-open-btn:hover{background:rgba(0,194,255,.15);}
+
+/* IMPORT SECTION */
+.import-zone{background:var(--bg3);border:2px dashed var(--border2);border-radius:12px;padding:20px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:14px;}
+.import-zone:hover,.import-zone.drag{border-color:var(--accent);background:var(--hi);}
+.import-zone-icon{font-size:2rem;display:block;margin-bottom:8px;}
+.import-zone-title{font-weight:700;font-size:.88rem;}
+.import-zone-sub{font-size:.72rem;color:var(--text2);margin-top:3px;}
+.priority-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.priority-col{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px;}
+.priority-col-hdr{font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:700;margin-bottom:8px;text-align:center;padding:4px;border-radius:5px;}
+.priority-col-hdr.hi{color:var(--red);background:rgba(255,61,90,.08);}
+.priority-col-hdr.med{color:var(--gold);background:rgba(255,180,0,.08);}
+.priority-col-hdr.lo{color:var(--accent);background:rgba(0,194,255,.06);}
+.priority-item{background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:7px 8px;margin-bottom:5px;font-size:.72rem;cursor:pointer;transition:all .2s;}
+.priority-item:hover{border-color:var(--border2);}
+.pi-name{font-weight:600;color:var(--text);}
+.pi-amount{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--green);margin-top:2px;}
+.pi-state{font-family:'JetBrains Mono',monospace;font-size:.55rem;color:var(--text3);}
+
+/* LOOP ENGINE */
+.loop-panel{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border2);border-radius:14px;padding:16px;margin-bottom:14px;}
+.loop-title{font-weight:700;font-size:.95rem;color:var(--accent);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.loop-flow{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;}
+.loop-step{background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:7px 10px;text-align:center;flex-shrink:0;min-width:68px;transition:all .3s;}
+.loop-step.active{border-color:var(--accent);background:rgba(0,194,255,.08);box-shadow:0 0 10px rgba(0,194,255,.1);}
+.loop-step.done{border-color:var(--green);background:rgba(0,230,118,.05);}
+.loop-step.error{border-color:var(--red);background:rgba(255,61,90,.05);}
+.ls-ico{font-size:.95rem;display:block;margin-bottom:2px;}
+.ls-nm{font-family:'JetBrains Mono',monospace;font-size:.5rem;color:var(--text3);}
+.loop-step.active .ls-nm{color:var(--accent);}
+.loop-step.done .ls-nm{color:var(--green);}
+.loop-arrow{color:var(--text3);font-size:.75rem;flex-shrink:0;}
+.loop-progress-bar{height:5px;background:var(--bg5);border-radius:3px;overflow:hidden;margin-bottom:10px;}
+.loop-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--purple));border-radius:3px;transition:width .5s ease;box-shadow:0 0 8px var(--accent);}
+.loop-status{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--text2);margin-bottom:10px;}
+.loop-log{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:120px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:.62rem;}
+.loop-log::-webkit-scrollbar{width:3px;}
+.loop-log::-webkit-scrollbar-thumb{background:var(--bg5);}
+.ll{padding:2px 0;border-bottom:1px solid rgba(0,194,255,.04);display:flex;gap:8px;animation:llf .2s ease;}
+@keyframes llf{from{opacity:0}to{opacity:1}}
+.ll-t{color:var(--text3);}
+.ll-m{color:var(--text2);}
+.ll-m.ok{color:var(--green);}
+.ll-m.err{color:var(--red);}
+.ll-m.info{color:var(--accent);}
+.ll-m.warn{color:var(--gold);}
+.ll-m.ai{color:var(--purple);}
+
+/* SEARCH */
+.search-form{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border2);border-radius:14px;padding:16px;margin-bottom:14px;}
+.phases-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px;display:none;}
+.phases-grid.show{display:grid;}
+.phase-pill{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 6px;text-align:center;transition:all .3s;}
+.phase-pill.run{border-color:var(--accent);background:rgba(0,194,255,.06);animation:pp 1s infinite;}
+.phase-pill.done{border-color:var(--green);background:rgba(0,230,118,.05);}
+@keyframes pp{0%,100%{box-shadow:none}50%{box-shadow:0 0 12px rgba(0,194,255,.15)}}
+.pp-ico{font-size:.95rem;display:block;margin-bottom:2px;}
+.pp-nm{font-family:'JetBrains Mono',monospace;font-size:.5rem;color:var(--text3);}
+.phase-pill.run .pp-nm{color:var(--accent);}
+.phase-pill.done .pp-nm{color:var(--green);}
+
+/* RESULT CARD */
+.rc{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border);border-radius:13px;margin-bottom:11px;overflow:hidden;animation:su .3s ease;}
+@keyframes su{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rc:hover{border-color:var(--border2);}
+.rc-top{padding:13px;display:flex;align-items:center;gap:11px;cursor:pointer;}
+.rc-av{width:42px;height:42px;border-radius:11px;flex-shrink:0;background:linear-gradient(135deg,rgba(0,194,255,.12),rgba(192,68,255,.1));border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:1.05rem;font-weight:800;color:var(--accent);}
+.rc-name{font-weight:700;font-size:.92rem;}
+.rc-meta{font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--text2);margin-top:2px;}
+.rc-body{padding:0 13px 13px;display:none;}
+.rc-body.open{display:block;}
+.rc-sec{margin-bottom:11px;}
+.rc-sec-t{font-family:'JetBrains Mono',monospace;font-size:.54rem;color:var(--text3);letter-spacing:.1em;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.rc-sec-t::after{content:'';flex:1;height:1px;background:var(--border);}
+.addr-pill{background:var(--bg4);border:1px solid var(--border);border-radius:7px;padding:8px 10px;margin-bottom:5px;}
+.addr-tag{font-family:'JetBrains Mono',monospace;font-size:.52rem;font-weight:700;margin-bottom:2px;}
+.addr-tag.cur{color:var(--green);}
+.addr-tag.past{color:var(--gold);}
+.addr-tag.pos{color:var(--accent);}
+.addr-txt{font-size:.77rem;line-height:1.4;}
+.addr-src{font-family:'JetBrains Mono',monospace;font-size:.54rem;color:var(--text3);margin-top:2px;}
+.cp{background:var(--bg4);border:1px solid var(--border);border-radius:6px;padding:7px 10px;margin-bottom:4px;display:flex;align-items:center;gap:7px;font-size:.76rem;}
+.cv{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--accent);}
+.synth-card{background:linear-gradient(135deg,rgba(0,194,255,.05),rgba(192,68,255,.04));border:1px solid var(--border2);border-radius:13px;padding:15px;margin-bottom:14px;}
+.synth-body{font-size:.8rem;line-height:1.75;}
+.synth-body strong{color:var(--gold);}
+
+/* PIPELINE */
+.pipe-tabs{display:flex;gap:5px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px;}
+.pt{padding:5px 12px;border-radius:18px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:.7rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .2s;}
+.pt.active{background:var(--bg4);border-color:var(--border2);color:var(--accent);}
+.pt .c{background:var(--bg5);border-radius:8px;padding:1px 5px;font-size:.58rem;margin-left:3px;font-family:'JetBrains Mono',monospace;}
+.tc{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border);border-radius:11px;padding:13px;margin-bottom:9px;cursor:pointer;transition:all .2s;}
+.tc:hover{border-color:var(--border2);}
+.tc-top{display:flex;align-items:flex-start;gap:9px;margin-bottom:7px;}
+.tc-name{font-weight:700;font-size:.88rem;}
+.tc-loc{font-size:.7rem;color:var(--text2);margin-top:1px;}
+.tc-amt{margin-left:auto;text-align:right;}
+.tc-val{font-family:'JetBrains Mono',monospace;font-size:.92rem;font-weight:700;color:var(--green);}
+.tc-fee{font-size:.6rem;color:var(--text3);}
+.tc-bot{display:flex;align-items:center;gap:7px;}
+.tc-date{font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--text3);margin-left:auto;}
+
+/* DOWNLOAD */
+.dl-section{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border2);border-radius:13px;padding:14px;margin-bottom:14px;}
+.dl-title{font-weight:700;font-size:.9rem;color:var(--gold);margin-bottom:10px;}
+.dl-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.dl-btn{background:var(--bg4);border:1px solid var(--border);border-radius:9px;padding:12px;text-align:center;cursor:pointer;transition:all .2s;}
+.dl-btn:hover{border-color:var(--border2);}
+.dl-btn-ico{font-size:1.4rem;display:block;margin-bottom:5px;}
+.dl-btn-lbl{font-size:.75rem;font-weight:600;color:var(--text);}
+.dl-btn-sub{font-size:.62rem;color:var(--text2);margin-top:2px;}
+
+/* CLAIMS */
+.claim-c{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border);border-radius:11px;padding:13px;margin-bottom:9px;cursor:pointer;}
+.claim-name{font-weight:700;font-size:.88rem;}
+.claim-meta{font-size:.7rem;color:var(--text2);margin-top:2px;}
+.claim-prog{height:4px;background:var(--bg5);border-radius:2px;margin:10px 0 6px;overflow:hidden;}
+.claim-prog-fill{height:100%;border-radius:2px;transition:width .5s ease;}
+.claim-steps-row{display:flex;justify-content:space-between;}
+.cs{font-family:'JetBrains Mono',monospace;font-size:.5rem;color:var(--text3);text-align:center;flex:1;}
+.cs.done{color:var(--green);}
+.cs.cur{color:var(--accent);}
+
+/* LETTERS */
+.lc{background:linear-gradient(135deg,var(--bg2),var(--bg3));border:1px solid var(--border);border-radius:11px;padding:13px;margin-bottom:9px;cursor:pointer;}
+.lc:hover{border-color:var(--border2);}
+.lc-to{font-weight:700;font-size:.86rem;}
+.lc-prev{font-size:.7rem;color:var(--text2);margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.5;}
+.lc-meta{display:flex;align-items:center;gap:7px;margin-top:7px;}
+.lc-date{font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--text3);}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;z-index:9998;background:rgba(2,8,18,.92);backdrop-filter:blur(10px);display:none;align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom);}
+.overlay.show{display:flex;}
+.sheet{background:linear-gradient(170deg,var(--bg3),var(--bg4));border:1px solid var(--border2);border-radius:20px 20px 0 0;width:100%;max-width:600px;max-height:88vh;overflow-y:auto;padding:18px;animation:sU .3s cubic-bezier(.34,1.56,.64,1);}
+@keyframes sU{from{transform:translateY(100%)}to{transform:none}}
+.sheet-handle{width:34px;height:4px;background:var(--bg5);border-radius:2px;margin:0 auto 14px;}
+.sheet-title{font-size:1.05rem;font-weight:700;margin-bottom:14px;color:var(--accent);}
+.sheet-body{font-size:.8rem;line-height:1.75;color:var(--text);white-space:pre-wrap;}
+.sheet-acts{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap;}
+.sheet-btn{flex:1;padding:11px;border-radius:9px;border:none;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.84rem;font-weight:700;transition:all .2s;}
+.sheet-btn.p{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;}
+.sheet-btn.s{background:var(--bg5);color:var(--text2);border:1px solid var(--border);}
+.sheet-btn.d{background:rgba(255,61,90,.1);color:var(--red);border:1px solid rgba(255,61,90,.2);}
+.stage-sel{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:13px;}
+.so{padding:9px 7px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);font-family:'Outfit',sans-serif;font-size:.7rem;font-weight:600;cursor:pointer;text-align:center;transition:all .2s;}
+.so.sel{border-color:var(--accent);color:var(--accent);background:rgba(0,194,255,.08);}
+
+/* VERIFY */
+.verify-ico{font-size:2.2rem;text-align:center;margin-bottom:8px;}
+.verify-title{font-size:1.1rem;font-weight:700;color:var(--gold);margin-bottom:5px;}
+.verify-msg{font-size:.79rem;color:var(--text);line-height:1.65;margin-bottom:12px;}
+.vcl{background:var(--bg4);border-radius:9px;padding:11px 13px;margin-bottom:13px;}
+.vc{display:flex;gap:9px;padding:5px 0;font-size:.76rem;border-bottom:1px solid var(--border);}
+.vc:last-child{border:none;}
+.vc-n{width:19px;height:19px;border-radius:50%;flex-shrink:0;background:rgba(255,180,0,.12);border:1px solid rgba(255,180,0,.25);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--gold);}
+
+/* TOAST */
+.toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%) translateY(20px);z-index:9999;background:var(--bg4);border:1px solid var(--green);border-radius:9px;padding:9px 16px;font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--green);white-space:nowrap;opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* TYPING */
+.typing{display:inline-flex;gap:3px;vertical-align:middle;}
+.typing span{width:4px;height:4px;background:var(--accent);border-radius:50%;animation:td 1.2s infinite;}
+.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,60%,100%{transform:translateY(0);opacity:.3}30%{transform:translateY(-4px);opacity:1}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- AUTH -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-logo-text">NEXUS</div>
+    <div class="auth-logo-sub">FULL LOOP PROPERTY INTELLIGENCE v2</div>
+    <div class="auth-err" id="authErr"></div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchTab('signup')">Create Account</button>
+    </div>
+    <div id="loginForm">
+      <div class="fg"><label class="fl">EMAIL</label><input class="fi" id="le" type="email" placeholder="your@email.com"/></div>
+      <div class="fg"><label class="fl">PASSWORD</label><input class="fi" id="lp" type="password" placeholder="••••••••"/></div>
+      <button class="auth-btn" onclick="signIn()">ACCESS NEXUS</button>
+    </div>
+    <div id="signupForm" style="display:none">
+      <div class="fg"><label class="fl">FULL NAME</label><input class="fi" id="sn" type="text" placeholder="Your name"/></div>
+      <div class="fg"><label class="fl">EMAIL</label><input class="fi" id="se" type="email" placeholder="your@email.com"/></div>
+      <div class="fg"><label class="fl">PASSWORD</label><input class="fi" id="sp" type="password" placeholder="Min 8 characters"/></div>
+      <button class="auth-btn" onclick="signUp()">CREATE ACCOUNT</button>
+    </div>
+    <div class="auth-sec">🔐<span>End-to-end encrypted · Your data is private · Powered by Supabase + Claude AI</span></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp">
+  <div class="topbar">
+    <div>
+      <div class="topbar-logo">NEXUS</div>
+      <div class="topbar-v">FULL LOOP v2</div>
+    </div>
+    <div class="topbar-right">
+      <div class="u-av" id="uAv">?</div>
+      <button class="so-btn" onclick="signOut()">OUT</button>
+    </div>
+  </div>
+
+  <div class="content-area" id="ca">
+
+    <!-- DASHBOARD -->
+    <div class="screen active" id="screen-dash">
+      <div style="margin-bottom:16px">
+        <div style="font-size:1.2rem;font-weight:700;background:linear-gradient(135deg,var(--text),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Dashboard 👋</div>
+        <div style="font-size:.76rem;color:var(--text2);margin-top:3px" id="dashSub">Your unclaimed property empire</div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-val" style="color:var(--accent)" id="k1">0</div><div class="kpi-lbl">Imports Loaded</div></div>
+        <div class="kpi"><div class="kpi-val" style="color:var(--green)" id="k2">0</div><div class="kpi-lbl">Active Targets</div></div>
+        <div class="kpi"><div class="kpi-val" style="color:var(--gold)" id="k3">$0</div><div class="kpi-lbl">Fee Potential</div></div>
+        <div class="kpi"><div class="kpi-val" style="color:var(--purple)" id="k4">0</div><div class="kpi-lbl">Letters Sent</div></div>
+      </div>
+      <div class="sec-title">LIVE PIPELINE</div>
+      <div id="dashPipe"><div class="empty">No targets yet. Import data from State Databases tab.</div></div>
+      <div class="sec-title" style="margin-top:14px">FULL LOOP STATUS</div>
+      <div class="loop-panel">
+        <div class="loop-title">⬡ Automated Business Loop</div>
+        <div class="loop-flow">
+          <div class="loop-step" id="ls0"><span class="ls-ico">🗄️</span><div class="ls-nm">STATE DB</div></div><div class="loop-arrow">→</div>
+          <div class="loop-step" id="ls1"><span class="ls-ico">📥</span><div class="ls-nm">IMPORT</div></div><div class="loop-arrow">→</div>
+          <div class="loop-step" id="ls2"><span class="ls-ico">🔢</span><div class="ls-nm">PRIORITY</div></div><div class="loop-arrow">→</div>
+          <div class="loop-step" id="ls3"><span class="ls-ico">⬡</span><div class="ls-nm">AI SEARCH</div></div><div class="loop-arrow">→</div>
+          <div class="loop-step" id="ls4"><span class="ls-ico">⚠️</span><div class="ls-nm">VERIFY</div></div><div class="loop-arrow">→</div>
+          <div class="loop-step" id="ls5"><span class="ls-ico">🎯</span><div class="ls-nm">PIPELINE</div></div><div class="loop-arrow">→</div>
+          <div class="loop-step" id="ls6"><span class="ls-ico">📋</span><div class="ls-nm">CLAIMS</div></div><div class="loop-arrow">→</div>
+          <div class="loop-step" id="ls7"><span class="ls-ico">💰</span><div class="ls-nm">PAID</div></div>
+        </div>
+        <div class="loop-progress-bar"><div class="loop-progress-fill" id="loopBar" style="width:0%"></div></div>
+        <div class="loop-status" id="loopStatus">Ready — Import data from State Databases to begin</div>
+        <div class="loop-log" id="loopLog">
+          <div class="ll"><span class="ll-t">00:00</span><span class="ll-m info">NEXUS v2 ready. Full loop engine online.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATE DATABASES -->
+    <div class="screen" id="screen-states">
+      <div class="sec-title">OFFICIAL STATE DATABASES</div>
+      <div class="state-db-grid">
+        <div class="state-db-card" onclick="openStateDB('FL')">
+          <span class="state-flag">🌴</span>
+          <div class="state-name">Florida</div>
+          <div class="state-url">fltreasurehunt.gov</div>
+          <button class="state-open-btn" onclick="event.stopPropagation();window.open('https://fltreasurehunt.gov','_blank')">↗ Open Database</button>
+        </div>
+        <div class="state-db-card" onclick="openStateDB('TX')">
+          <span class="state-flag">⭐</span>
+          <div class="state-name">Texas</div>
+          <div class="state-url">claimittexas.org</div>
+          <button class="state-open-btn" onclick="event.stopPropagation();window.open('https://www.claimittexas.org','_blank')">↗ Open Database</button>
+        </div>
+        <div class="state-db-card" onclick="openStateDB('CA')">
+          <span class="state-flag">🌞</span>
+          <div class="state-name">California</div>
+          <div class="state-url">scoweb.sco.ca.gov</div>
+          <button class="state-open-btn" onclick="event.stopPropagation();window.open('https://scoweb.sco.ca.gov/UCP/','_blank')">↗ Open Database</button>
+        </div>
+        <div class="state-db-card" onclick="openStateDB('GA')">
+          <span class="state-flag">🍑</span>
+          <div class="state-name">Georgia</div>
+          <div class="state-url">dor.georgia.gov</div>
+          <button class="state-open-btn" onclick="event.stopPropagation();window.open('https://dor.georgia.gov/unclaimed-property','_blank')">↗ Open Database</button>
+        </div>
+        <div class="state-db-card" onclick="openStateDB('NY')">
+          <span class="state-flag">🗽</span>
+          <div class="state-name">New York</div>
+          <div class="state-url">osc.ny.gov/unclaimed-funds</div>
+          <button class="state-open-btn" onclick="event.stopPropagation();window.open('https://osc.ny.gov/unclaimed-funds','_blank')">↗ Open Database</button>
+        </div>
+        <div class="state-db-card" onclick="openStateDB('MS')">
+          <span class="state-flag">🌿</span>
+          <div class="state-name">Mississippi</div>
+          <div class="state-url">treasurer.ms.gov</div>
+          <button class="state-open-btn" onclick="event.stopPropagation();window.open('https://treasurer.ms.gov/unclaimed-property','_blank')">↗ Open Database</button>
+        </div>
+      </div>
+
+      <div class="sec-title">IMPORT DATA</div>
+      <div class="import-zone" id="importZone" onclick="document.getElementById('fileIn').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+        <span class="import-zone-icon">📂</span>
+        <div class="import-zone-title">Upload Unclaimed Property List</div>
+        <div class="import-zone-sub">CSV · TXT · from any state · drag & drop or tap to browse</div>
+      </div>
+      <input type="file" id="fileIn" accept=".csv,.txt" style="display:none" onchange="handleFile(event)">
+
+      <div id="prioritySection" style="display:none">
+        <div class="sec-title">PRIORITIZED TARGETS</div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <button class="btn btn-accent" onclick="runFullLoop()">⬡ Run Full Loop on All</button>
+          <button class="btn btn-green" onclick="runFullLoop('HIGH')">▶ High Priority Only</button>
+          <button class="btn btn-ghost" onclick="clearImport()">✕ Clear Import</button>
+        </div>
+        <div class="priority-grid" id="priorityGrid"></div>
+      </div>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="screen" id="screen-search">
+      <div class="sec-title">NEXUS AI SEARCH</div>
+      <div class="search-form">
+        <div class="row2">
+          <div class="inp-wrap"><span class="inp-lbl">FIRST NAME</span><input class="inp" id="s-fn" placeholder="e.g. JAMES"/></div>
+          <div class="inp-wrap"><span class="inp-lbl">LAST NAME *</span><input class="inp" id="s-ln" placeholder="e.g. TERRY"/></div>
+        </div>
+        <div class="row2">
+          <div class="inp-wrap"><span class="inp-lbl">STATE *</span><input class="inp" id="s-st" placeholder="FL or MS" maxlength="2"/></div>
+          <div class="inp-wrap"><span class="inp-lbl">AGE/RANGE</span><input class="inp" id="s-age" placeholder="40s or 55"/></div>
+        </div>
+        <div class="inp-wrap"><span class="inp-lbl">KNOWN ADDRESS</span><input class="inp" id="s-addr" placeholder="e.g. 704 E Dewey Camp Dr, Florence MS"/></div>
+        <div class="inp-wrap" style="margin-bottom:13px"><span class="inp-lbl">CONTEXT</span><input class="inp" id="s-ctx" placeholder="e.g. Bank of America unclaimed property"/></div>
+        <button class="btn btn-accent btn-full" id="searchBtn" onclick="launchSearch()">⬡ ACTIVATE NEXUS SEARCH</button>
+      </div>
+      <div class="phases-grid" id="phasesGrid">
+        <div class="phase-pill" id="pp0"><span class="pp-ico">🗂️</span><div class="pp-nm">IDENTITY</div></div>
+        <div class="phase-pill" id="pp1"><span class="pp-ico">🏠</span><div class="pp-nm">ADDRESSES</div></div>
+        <div class="phase-pill" id="pp2"><span class="pp-ico">📞</span><div class="pp-nm">CONTACTS</div></div>
+        <div class="phase-pill" id="pp3"><span class="pp-ico">👥</span><div class="pp-nm">RELATIVES</div></div>
+        <div class="phase-pill" id="pp4"><span class="pp-ico">📋</span><div class="pp-nm">RECORDS</div></div>
+        <div class="phase-pill" id="pp5"><span class="pp-ico">⬡</span><div class="pp-nm">SYNTHESIS</div></div>
+      </div>
+      <div id="searchResults"></div>
+    </div>
+
+    <!-- PIPELINE -->
+    <div class="screen" id="screen-pipe">
+      <div class="sec-title">TARGET PIPELINE</div>
+      <div class="pipe-tabs">
+        <button class="pt active" onclick="filterPipe('all',this)">All <span class="c" id="ca-all">0</span></button>
+        <button class="pt" onclick="filterPipe('found',this)">Found <span class="c" id="ca-found">0</span></button>
+        <button class="pt" onclick="filterPipe('contacted',this)">Contacted <span class="c" id="ca-contacted">0</span></button>
+        <button class="pt" onclick="filterPipe('agreed',this)">Agreed <span class="c" id="ca-agreed">0</span></button>
+        <button class="pt" onclick="filterPipe('claimed',this)">Claimed <span class="c" id="ca-claimed">0</span></button>
+        <button class="pt" onclick="filterPipe('paid',this)">Paid <span class="c" id="ca-paid">0</span></button>
+      </div>
+      <button class="btn btn-ghost btn-full" style="margin-bottom:10px" onclick="openAddTarget()">+ Add Manually</button>
+
+      <!-- DOWNLOAD -->
+      <div class="dl-section">
+        <div class="dl-title">⬇ Download Client Data</div>
+        <div class="dl-opts">
+          <div class="dl-btn" onclick="downloadData('all_csv')"><span class="dl-btn-ico">📊</span><div class="dl-btn-lbl">All Targets CSV</div><div class="dl-btn-sub">Full pipeline export</div></div>
+          <div class="dl-btn" onclick="downloadData('high_csv')"><span class="dl-btn-ico">🔴</span><div class="dl-btn-lbl">High Priority CSV</div><div class="dl-btn-sub">$5,000+ targets only</div></div>
+          <div class="dl-btn" onclick="downloadData('letters_csv')"><span class="dl-btn-ico">✉️</span><div class="dl-btn-lbl">Letters Export</div><div class="dl-btn-sub">All generated letters</div></div>
+          <div class="dl-btn" onclick="downloadData('claims_csv')"><span class="dl-btn-ico">📋</span><div class="dl-btn-lbl">Claims Report</div><div class="dl-btn-sub">Active ownership claims</div></div>
+        </div>
+      </div>
+
+      <div id="pipelineList"><div class="empty"><span class="empty-ico">🎯</span>No targets yet.</div></div>
+    </div>
+
+    <!-- LETTERS -->
+    <div class="screen" id="screen-letters">
+      <div class="sec-title">LETTER ARCHIVE</div>
+      <div id="lettersList"><div class="empty"><span class="empty-ico">✉️</span>No letters yet.</div></div>
+    </div>
+
+    <!-- CLAIMS -->
+    <div class="screen" id="screen-claims">
+      <div class="sec-title">OWNERSHIP CLAIMS</div>
+      <div id="claimsList"><div class="empty"><span class="empty-ico">📋</span>No claims yet.</div></div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <button class="nb active" id="nav-dash" onclick="go('dash')"><div class="nb-icon">🏠</div><div class="nb-lbl">HOME</div></button>
+    <button class="nb" id="nav-states" onclick="go('states')"><div class="nb-icon">🗄️</div><div class="nb-lbl">STATES</div></button>
+    <button class="nb" id="nav-search" onclick="go('search')"><div class="nb-icon">🔎</div><div class="nb-lbl">SEARCH</div></button>
+    <button class="nb" id="nav-pipe" onclick="go('pipe')"><div class="nb-icon">🎯</div><div class="nb-lbl">PIPELINE</div><div class="nb-badge" id="badge-pipe">0</div></button>
+    <button class="nb" id="nav-letters" onclick="go('letters')"><div class="nb-icon">✉️</div><div class="nb-lbl">LETTERS</div></button>
+    <button class="nb" id="nav-claims" onclick="go('claims')"><div class="nb-icon">📋</div><div class="nb-lbl">CLAIMS</div></button>
+  </div>
+</div>
+</div>
+
+<!-- SHEET MODAL -->
+<div class="overlay" id="sheetOverlay" onclick="closeSheet(event)">
+  <div class="sheet" id="sheetContent"></div>
+</div>
+
+<!-- VERIFY OVERLAY -->
+<div class="overlay" id="verifyOverlay">
+  <div class="sheet" id="verifyContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════
+let SUPABASE_URL = localStorage.getItem('sb_url')||'';
+let SUPABASE_KEY = localStorage.getItem('sb_key')||'';
+let sbClient = null;
+let currentUser = JSON.parse(localStorage.getItem('nx_user')||'null');
+let pipeFilter = 'all';
+let verifyResolve = null;
+let isSearching = false;
+let loopRunning = false;
+
+let DB = {
+  targets:  JSON.parse(localStorage.getItem('nx_targets') ||'[]'),
+  letters:  JSON.parse(localStorage.getItem('nx_letters') ||'[]'),
+  claims:   JSON.parse(localStorage.getItem('nx_claims')  ||'[]'),
+  searches: JSON.parse(localStorage.getItem('nx_searches')||'[]'),
+  imports:  JSON.parse(localStorage.getItem('nx_imports') ||'[]'),
+};
+const save = () => {
+  ['targets','letters','claims','searches','imports'].forEach(k=>
+    localStorage.setItem('nx_'+k, JSON.stringify(DB[k])));
+};
+
+function initSB() {
+  if(SUPABASE_URL&&SUPABASE_KEY&&window.supabase){
+    try{sbClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);return true;}catch(e){return false;}
+  }return false;
+}
+initSB();
+
+// ═══════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════
+function switchTab(t){
+  document.getElementById('loginForm').style.display=t==='login'?'block':'none';
+  document.getElementById('signupForm').style.display=t==='signup'?'block':'none';
+  document.querySelectorAll('.auth-tab').forEach((b,i)=>b.classList.toggle('active',(t==='login'&&i===0)||(t==='signup'&&i===1)));
+  document.getElementById('authErr').style.display='none';
+}
+async function signIn(){
+  const e=document.getElementById('le').value.trim(), p=document.getElementById('lp').value;
+  if(!e||!p){showAE('Fill all fields');return;}
+  if(sbClient){
+    const{data,error}=await sbClient.auth.signInWithPassword({email:e,password:p});
+    if(error){showAE(error.message);return;}
+    currentUser={email:data.user.email,name:data.user.email.split('@')[0],id:data.user.id};
+  } else {
+    const users=JSON.parse(localStorage.getItem('nx_users')||'[]');
+    const u=users.find(u=>u.email===e&&u.pass===btoa(p));
+    if(!u){showAE('Invalid email or password');return;}
+    currentUser={email:u.email,name:u.name,id:u.id};
+  }
+  localStorage.setItem('nx_user',JSON.stringify(currentUser));
+  boot();
+}
+async function signUp(){
+  const n=document.getElementById('sn').value.trim(),e=document.getElementById('se').value.trim(),p=document.getElementById('sp').value;
+  if(!n||!e||!p){showAE('Fill all fields');return;}
+  if(p.length<8){showAE('Password min 8 chars');return;}
+  if(sbClient){
+    const{data,error}=await sbClient.auth.signUp({email:e,password:p,options:{data:{full_name:n}}});
+    if(error){showAE(error.message);return;}
+    currentUser={email:e,name:n,id:data.user?.id||Date.now()};
+  } else {
+    const users=JSON.parse(localStorage.getItem('nx_users')||'[]');
+    if(users.find(u=>u.email===e)){showAE('Email already registered');return;}
+    const id='u_'+Date.now();
+    users.push({email:e,name:n,pass:btoa(p),id});
+    localStorage.setItem('nx_users',JSON.stringify(users));
+    currentUser={email:e,name:n,id};
+  }
+  localStorage.setItem('nx_user',JSON.stringify(currentUser));
+  boot();
+}
+function signOut(){
+  if(sbClient)sbClient.auth.signOut();
+  currentUser=null;localStorage.removeItem('nx_user');
+  document.getElementById('mainApp').classList.remove('active');
+  document.getElementById('authScreen').style.display='flex';
+}
+function showAE(m){const el=document.getElementById('authErr');el.textContent=m;el.style.display='block';}
+
+// ═══════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════
+function boot(){
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('mainApp').classList.add('active');
+  document.getElementById('uAv').textContent=(currentUser.name||'?')[0].toUpperCase();
+  document.getElementById('dashSub').textContent=`Welcome back, ${currentUser.name} · ${new Date().toLocaleDateString('en-US',{weekday:'short',month:'long',day:'numeric'})}`;
+  refreshAll();
+}
+function refreshAll(){refreshDash();refreshPipeline();refreshLetters();refreshClaims();}
+window.addEventListener('load',()=>{if(currentUser)boot();});
+
+// ═══════════════════════════════════════
+//  NAV
+// ═══════════════════════════════════════
+function go(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+  document.getElementById('ca').scrollTop=0;
+}
+
+// ═══════════════════════════════════════
+//  LOOP LOG
+// ═══════════════════════════════════════
+function llog(msg,type=''){
+  const log=document.getElementById('loopLog');
+  const t=new Date().toTimeString().slice(3,8);
+  const d=document.createElement('div');d.className='ll';
+  d.innerHTML=`<span class="ll-t">${t}</span><span class="ll-m ${type}">${msg}</span>`;
+  log.appendChild(d);log.scrollTop=log.scrollHeight;
+}
+function setLoopStep(idx,state){
+  for(let i=0;i<8;i++){
+    const el=document.getElementById('ls'+i);
+    if(!el)continue;
+    if(i<idx)el.className='loop-step done';
+    else if(i===idx)el.className='loop-step active';
+    else el.className='loop-step';
+  }
+  document.getElementById('loopBar').style.width=Math.round((idx/7)*100)+'%';
+  document.getElementById('loopStatus').textContent=
+    ['Accessing state database...','Importing & parsing data...','Sorting by priority...','Running Claude AI search...','Human verification...','Adding to pipeline...','Tracking ownership claim...','Payment received — loop complete!'][idx]||'Running...';
+}
+
+// ═══════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════
+function refreshDash(){
+  document.getElementById('k1').textContent=DB.imports.length;
+  document.getElementById('k2').textContent=DB.targets.length;
+  document.getElementById('k4').textContent=DB.letters.length;
+  const total=DB.targets.reduce((s,t)=>s+(parseFloat((t.amount||'0').replace(/[$,]/g,''))*0.25),0);
+  document.getElementById('k3').textContent='$'+Math.round(total).toLocaleString();
+  const dp=document.getElementById('dashPipe');
+  if(!DB.targets.length){dp.innerHTML='<div class="empty">No targets yet.</div>';return;}
+  const sc={found:'var(--accent)',contacted:'var(--gold)',agreed:'var(--purple)',claimed:'var(--green)',paid:'var(--green)'};
+  dp.innerHTML=DB.targets.slice(0,6).map(t=>`
+    <div class="card" style="cursor:pointer;margin-bottom:8px" onclick="go('pipe')">
+      <div style="display:flex;align-items:center;gap:9px">
+        <div style="width:7px;height:7px;border-radius:50%;background:${sc[t.stage]||'var(--text3)'}"></div>
+        <div style="flex:1;font-weight:600;font-size:.84rem">${t.name}</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--green)">$${t.fee||'?'}</div>
+        <div class="tag tag-${t.stage||'found'}">${(t.stage||'FOUND').toUpperCase()}</div>
+      </div>
+    </div>`).join('');
+  const active=DB.targets.filter(t=>t.stage!=='paid').length;
+  const b=document.getElementById('badge-pipe');
+  b.textContent=active;b.classList.toggle('show',active>0);
+}
+
+// ═══════════════════════════════════════
+//  STATE DATABASE OPENER
+// ═══════════════════════════════════════
+function openStateDB(state){
+  const urls={FL:'https://fltreasurehunt.gov',TX:'https://www.claimittexas.org',CA:'https://scoweb.sco.ca.gov/UCP/',GA:'https://dor.georgia.gov/unclaimed-property',NY:'https://osc.ny.gov/unclaimed-funds',MS:'https://treasurer.ms.gov/unclaimed-property'};
+  const names={FL:'Florida',TX:'Texas',CA:'California',GA:'Georgia',NY:'New York',MS:'Mississippi'};
+  openSheet(`
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">🗄️ ${names[state]} Unclaimed Property</div>
+    <div style="font-size:.8rem;color:var(--text2);line-height:1.65;margin-bottom:14px">
+      <strong style="color:var(--text)">Step 1:</strong> Open the database and search for names.<br>
+      <strong style="color:var(--text)">Step 2:</strong> Save/export the results as CSV or copy the data.<br>
+      <strong style="color:var(--text)">Step 3:</strong> Return here and use Import Data to upload.<br>
+      <strong style="color:var(--text)">Step 4:</strong> NEXUS auto-sorts by priority and runs the full loop.
+    </div>
+    <div style="background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--accent);margin-bottom:14px;word-break:break-all">${urls[state]}</div>
+    <div class="sheet-acts">
+      <button class="sheet-btn p" onclick="window.open('${urls[state]}','_blank')">↗ Open ${names[state]} Database</button>
+      <button class="sheet-btn s" onclick="closeSheet()">Close</button>
+    </div>`);
+}
+
+// ═══════════════════════════════════════
+//  FILE IMPORT
+// ═══════════════════════════════════════
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('importZone').classList.remove('drag');
+  const f=e.dataTransfer.files[0];
+  if(f)processFile(f);
+}
+function handleFile(e){
+  const f=e.target.files[0];
+  if(f)processFile(f);
+}
+function processFile(file){
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const text=ev.target.result;
+    parseAndPrioritize(text,file.name);
+  };
+  reader.readAsText(file);
+}
+function parseAndPrioritize(text,fname){
+  llog(`Parsing ${fname}...`,'info');
+  const lines=text.split('\n').filter(l=>l.trim()&&l.length>5);
+  const records=[];
+  lines.forEach(line=>{
+    const amtMatch=line.match(/\$?([0-9,]+\.[0-9]{2})/);
+    const amount=amtMatch?parseFloat(amtMatch[1].replace(/,/g,'')):0;
+    // Extract name — first substantial text before spaces
+    const nameMatch=line.match(/^[\s\d]*([A-Z][A-Z\s,\.'-]{2,40}?)(?:\s{2,}|\t)/);
+    const name=nameMatch?nameMatch[1].trim():line.slice(0,35).trim();
+    // Extract state
+    const stMatch=line.match(/\b(FL|TX|CA|GA|NY|MS|AL|TN|NC|SC)\b/);
+    const state=stMatch?stMatch[1]:'??';
+    // Extract address
+    const addrMatch=line.match(/\d+\s+[A-Z][a-zA-Z\s]+(?:ST|AVE|RD|BLVD|DR|LN|WAY|CT|HWY|HWE)[^\n]*/i);
+    const address=addrMatch?addrMatch[0].trim():'';
+    // Extract account number
+    const acctMatch=line.match(/\b(\d{6,10})\b/);
+    const acct=acctMatch?acctMatch[1]:'';
+
+    if(name&&name.length>2){
+      records.push({name,amount,state,address,acct,raw:line.trim(),priority:amount>=5000?'HIGH':amount>=1000?'MEDIUM':'LOW'});
+    }
+  });
+
+  // Sort by amount
+  records.sort((a,b)=>b.amount-a.amount);
+
+  // Save to imports
+  DB.imports=records;save();
+  llog(`Parsed ${records.length} records from ${fname}`,'ok');
+  llog(`HIGH: ${records.filter(r=>r.priority==='HIGH').length} · MEDIUM: ${records.filter(r=>r.priority==='MEDIUM').length} · LOW: ${records.filter(r=>r.priority==='LOW').length}`,'ok');
+
+  renderPriorityGrid(records);
+  setLoopStep(2);
+  document.getElementById('prioritySection').style.display='block';
+  document.getElementById('importZone').style.display='none';
+  refreshDash();
+  toast(`Imported ${records.length} records`);
+}
+
+function renderPriorityGrid(records){
+  const hi=records.filter(r=>r.priority==='HIGH').slice(0,20);
+  const med=records.filter(r=>r.priority==='MEDIUM').slice(0,20);
+  const lo=records.filter(r=>r.priority==='LOW').slice(0,15);
+
+  const col=(items,cls,label)=>`
+    <div class="priority-col">
+      <div class="priority-col-hdr ${cls}">${label} (${items.length})</div>
+      ${items.map((r,i)=>`
+        <div class="priority-item" onclick="loadSearchFromImport(${DB.imports.indexOf(r)})">
+          <div class="pi-name">${r.name.slice(0,22)}</div>
+          <div class="pi-amount">${r.amount>0?'$'+r.amount.toLocaleString():'Unknown'}</div>
+          <div class="pi-state">${r.state} ${r.address?'· '+r.address.slice(0,18):''}${r.acct?'· #'+r.acct:''}</div>
+        </div>`).join('')}
+    </div>`;
+
+  document.getElementById('priorityGrid').innerHTML=
+    col(hi,'hi','🔴 HIGH')+col(med,'med','🟡 MEDIUM')+col(lo,'lo','🔵 LOW');
+}
+
+function clearImport(){
+  DB.imports=[];save();
+  document.getElementById('prioritySection').style.display='none';
+  document.getElementById('importZone').style.display='block';
+  document.getElementById('fileIn').value='';
+  toast('Import cleared');
+}
+
+function loadSearchFromImport(idx){
+  const r=DB.imports[idx];
+  if(!r)return;
+  go('search');
+  const parts=r.name.split(/[\s,]+/);
+  document.getElementById('s-fn').value=parts.slice(1).join(' ')||'';
+  document.getElementById('s-ln').value=parts[0]||'';
+  document.getElementById('s-st').value=r.state||'';
+  document.getElementById('s-addr').value=r.address||'';
+  document.getElementById('s-ctx').value=r.acct?`Account #${r.acct}`:'';
+  toast(`Loaded: ${r.name}`);
+}
+
+// ═══════════════════════════════════════
+//  FULL AUTOMATED LOOP
+// ═══════════════════════════════════════
+async function runFullLoop(priorityFilter='ALL'){
+  if(loopRunning){toast('Loop already running');return;}
+  if(!DB.imports.length){toast('Import data first from State Databases');go('states');return;}
+
+  const targets=priorityFilter==='ALL'?DB.imports:DB.imports.filter(r=>r.priority===priorityFilter);
+  const toProcess=targets.slice(0,10); // Process up to 10 at a time
+
+  if(!toProcess.length){toast('No records to process');return;}
+
+  const ok=await humanVerify(
+    'START FULL LOOP?',
+    `This will run all ${toProcess.length} ${priorityFilter==='ALL'?'':priorityFilter+' priority '} targets through the complete 8-step loop. Each record will go through Claude AI analysis, your verification, and be added to the pipeline.`,
+    [`Processing: ${toProcess.length} records`,`Priority: ${priorityFilter}`,`Steps: Import → Priority → AI Search → Verify → Pipeline → Claims → Dashboard`,`This may take several minutes. You will be asked to verify each record.`]
+  );
+  if(!ok)return;
+
+  loopRunning=true;
+  go('dash');
+  llog(`Starting full loop: ${toProcess.length} records · ${priorityFilter} priority`,'info');
+  setLoopStep(0);
+
+  for(let i=0;i<toProcess.length;i++){
+    const rec=toProcess[i];
+    llog(`[${i+1}/${toProcess.length}] Processing: ${rec.name}`,'info');
+    setLoopStep(3);
+
+    // Run Claude search
+    const parts=rec.name.split(/[\s,]+/);
+    const fn=parts.slice(1).join(' ')||'';
+    const ln=parts[0]||rec.name;
+
+    try{
+      const result=await runClaudeSearchSilent(fn,ln,rec.state,rec.address,`Amount:${rec.amount} Account:${rec.acct}`);
+      setLoopStep(4);
+      llog(`AI search complete for ${rec.name}`,'ok');
+
+      // Human verify this specific record
+      const confirmed=await humanVerify(
+        `VERIFY RECORD ${i+1}/${toProcess.length}`,
+        `<strong>${rec.name}</strong><br>Amount: <strong style="color:var(--green)">${rec.amount>0?'$'+rec.amount.toLocaleString():'Unknown'}</strong><br>State: ${rec.state}<br>Address: ${rec.address||'Unknown'}<br><br>Claude found: ${result.addressCount} addresses · ${result.phoneCount} phones<br>Best address: <strong>${result.bestAddress||'Unknown'}</strong>`,
+        [`Confirm this is a legitimate unclaimed property target`,`You will contact them as a Property Researcher`,`Your fee: 25% of recovered amount (${rec.amount>0?'$'+Math.round(rec.amount*.25).toLocaleString():'Unknown'})`,`Proceed to add to pipeline?`]
+      );
+
+      if(confirmed){
+        setLoopStep(5);
+        // Add to pipeline
+        const fee=rec.amount>0?Math.round(rec.amount*.25).toLocaleString():'?';
+        const target={
+          id:'t_'+Date.now()+'_'+i,
+          name:rec.name,
+          location:rec.state+(rec.address?' · '+rec.address.slice(0,30):''),
+          amount:rec.amount>0?'$'+rec.amount.toLocaleString():'Unknown',
+          fee,stage:'found',
+          acct:rec.acct,
+          priority:rec.priority,
+          aiData:result,
+          date:new Date().toISOString()
+        };
+        DB.targets.unshift(target);
+        setLoopStep(6);
+        // Auto-create claim
+        const claim={id:'c_'+Date.now()+'_'+i,targetId:target.id,name:rec.name,amount:target.amount,fee:target.fee,steps:['Identified','Agreement','Claim Filed','Under Review','Paid'],currentStep:0,date:new Date().toISOString()};
+        DB.claims.unshift(claim);
+        save();
+        setLoopStep(7);
+        llog(`✓ ${rec.name} → Pipeline + Claim created`,'ok');
+        refreshAll();
+      } else {
+        llog(`Skipped: ${rec.name}`,'warn');
+      }
+    } catch(e){
+      llog(`Error on ${rec.name}: ${e.message}`,'err');
+    }
+    await delay(300);
+  }
+
+  loopRunning=false;
+  setLoopStep(7);
+  llog(`Full loop complete. ${DB.targets.length} total targets in pipeline.`,'ok');
+  toast('Full loop complete ✓');
+  refreshAll();
+}
+
+// ═══════════════════════════════════════
+//  CLAUDE SEARCH (SILENT — FOR LOOP)
+// ═══════════════════════════════════════
+async function runClaudeSearchSilent(fn,ln,st,addr,ctx){
+  const resp=await claude(
+    `People search for unclaimed property research: First="${fn}" Last="${ln}" State="${st}" Address="${addr}" Context="${ctx}"
+Return JSON: {"fullName":"string","estimatedAge":"string","currentAddress":"string","pastAddresses":["string"],"phones":["string"],"emails":["string"],"confidence":number,"bestAddress":"string"}
+ONLY JSON.`, 600);
+  try{
+    const d=JSON.parse(resp.replace(/```json|```/g,'').trim());
+    return{...d,addressCount:(d.pastAddresses||[]).length+1,phoneCount:(d.phones||[]).length,bestAddress:d.currentAddress||''};
+  }catch(e){return{addressCount:0,phoneCount:0,bestAddress:'',confidence:40};}
+}
+
+// ═══════════════════════════════════════
+//  SEARCH ENGINE (MANUAL)
+// ═══════════════════════════════════════
+async function launchSearch(){
+  const fn=document.getElementById('s-fn').value.trim();
+  const ln=document.getElementById('s-ln').value.trim();
+  const st=document.getElementById('s-st').value.trim().toUpperCase();
+  const age=document.getElementById('s-age').value.trim();
+  const addr=document.getElementById('s-addr').value.trim();
+  const ctx=document.getElementById('s-ctx').value.trim();
+  if(!ln){toast('Last name required');return;}
+  if(isSearching)return;
+  isSearching=true;
+
+  const btn=document.getElementById('searchBtn');
+  btn.disabled=true;btn.textContent='⬡ SEARCHING...';
+  document.getElementById('phasesGrid').classList.add('show');
+  document.getElementById('searchResults').innerHTML='';
+  ['pp0','pp1','pp2','pp3','pp4','pp5'].forEach(p=>document.getElementById(p).className='phase-pill');
+
+  const ok=await humanVerify('CONFIRM SEARCH',`Searching: <strong>${fn} ${ln}</strong> in ${st||'any state'}`,
+    ['Unclaimed property finder research only',`Subject: ${fn} ${ln}${st?' · '+st:''}`,`Confirm legitimate research purpose`]);
+  if(!ok){endSearch(btn);return;}
+
+  try{
+    let aData={};
+    setPP('pp0','run');
+    const id=await claudeJSON(`Identify: First="${fn}" Last="${ln}" State="${st}" Age="${age}" Address="${addr}" Context="${ctx}"
+JSON: {"subjects":[{"fullName":"string","estimatedAge":"string","confidence":number,"matchReason":"string","possibleNames":["string"]}],"nameFrequency":"string"}`,600);
+    aData.identity=id;setPP('pp0','done');
+
+    setPP('pp1','run');
+    const addresses=await claudeJSON(`Address history: ${fn} ${ln}, ${st}, Age:${age}, Known:"${addr}"
+JSON: {"addresses":[{"type":"CURRENT|PAST|POSSIBLE","address":"string","city":"string","state":"string","zip":"string","confidence":number,"source":"string","yearsAt":"string"}]}`,700);
+    aData.addresses=addresses;setPP('pp1','done');
+
+    setPP('pp2','run');
+    const contacts=await claudeJSON(`Contacts: ${fn} ${ln}, ${st}
+JSON: {"phones":[{"number":"XXX-XXX-XXXX","type":"mobile|landline","carrier":"string","confidence":number,"status":"active|inactive|unknown"}],"emails":[{"address":"string","confidence":number}],"socialMedia":[{"platform":"string","searchUrl":"string"}]}`,500);
+    aData.contacts=contacts;setPP('pp2','done');
+
+    setPP('pp3','run');
+    const rels=await claudeJSON(`Relatives: ${fn} ${ln}, ${st}
+JSON: {"relatives":[{"name":"string","relationship":"string","estimatedAge":"string","city":"string","state":"string","confidence":number}]}`,400);
+    aData.relatives=rels;setPP('pp3','done');
+
+    setPP('pp4','run');
+    const recs=await claudeJSON(`Public records: ${fn} ${ln}, ${st}. Context:${ctx}
+JSON: {"propertyOwner":boolean,"voterRegistered":boolean,"overallProfile":"string","notes":"string"}`,400);
+    aData.records=recs;setPP('pp4','done');
+
+    setPP('pp5','run');
+    const synth=await claude(`Intelligence synthesis for unclaimed property finder:
+Subject: ${fn} ${ln} · ${st} · Age:${age}
+Addresses: ${JSON.stringify(aData.addresses?.addresses?.slice(0,2))}
+Phones: ${JSON.stringify(aData.contacts?.phones?.slice(0,2))}
+Context: ${ctx}
+Write 120-150 words. Bold **key info**. Best address, confidence (HIGH/MEDIUM/LOW), recommended contact method.`,500);
+    setPP('pp5','done');
+
+    renderResults(aData,synth,{fn,ln,st,age,addr,ctx});
+    DB.searches.unshift({id:'s_'+Date.now(),query:`${fn} ${ln}`,state:st,timestamp:new Date().toISOString()});
+    save();refreshDash();
+  }catch(e){
+    document.getElementById('searchResults').innerHTML=`<div class="empty"><span class="empty-ico">⚠️</span>Error: ${e.message}</div>`;
+  }
+  endSearch(btn);
+}
+function setPP(id,s){const e=document.getElementById(id);if(e)e.className='phase-pill '+s;}
+function endSearch(btn){isSearching=false;btn.disabled=false;btn.textContent='⬡ ACTIVATE NEXUS SEARCH';}
+
+async function claude(prompt,max=800){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:max,system:'You are NEXUS, a Claude-powered people intelligence engine for legitimate unclaimed property research. Use your knowledge of US demographics, public records, and name patterns. Return exactly what is asked.',messages:[{role:'user',content:prompt}]})});
+  const d=await r.json();return d.content?.[0]?.text||'';
+}
+async function claudeJSON(prompt,max=800){
+  const t=await claude(prompt+'\n\nReturn ONLY valid JSON. No markdown. No explanation.',max);
+  try{return JSON.parse(t.replace(/```json|```/g,'').trim());}catch(e){return{};}
+}
+
+function renderResults(data,synthText,q){
+  const subjects=data.identity?.subjects||[];
+  const addresses=data.addresses?.addresses||[];
+  const phones=data.contacts?.phones||[];
+  const emails=data.contacts?.emails||[];
+  const social=data.contacts?.socialMedia||[];
+  const relatives=data.relatives?.relatives||[];
+  const records=data.records||{};
+
+  let html=`<div class="synth-card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:8px"><span>⬡</span><div style="font-weight:700;font-size:.88rem;color:var(--accent)">AI SYNTHESIS</div></div><div class="synth-body">${fmt(synthText)}</div></div>`;
+
+  if(!subjects.length){html+=`<div class="empty"><span class="empty-ico">🔍</span>No matches found. Add more context.</div>`;}
+  else subjects.forEach((s,i)=>{
+    const init=(s.fullName||'?').split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+    const conf=s.confidence||50;
+    const cc=conf>=75?'hi':conf>=50?'med':'lo';
+    const sid='sr_'+i;
+    html+=`<div class="rc">
+      <div class="rc-top" onclick="document.getElementById('${sid}').classList.toggle('open')">
+        <div class="rc-av">${init}</div>
+        <div style="flex:1">
+          <div class="rc-name">${s.fullName||'Unknown'}</div>
+          <div class="rc-meta">Age: ${s.estimatedAge||'?'} · ${addresses[0]?.city||q.st||''}</div>
+          <div class="rc-meta" style="margin-top:2px;color:var(--text3)">${s.matchReason||''}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:1.05rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:${cc==='hi'?'var(--green)':cc==='med'?'var(--gold)':'var(--red)'}">${conf}%</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:.54rem;color:var(--text3)">${cc==='hi'?'HIGH':cc==='med'?'MED':'LOW'}</div>
+        </div>
+      </div>
+      <div class="rc-body" id="${sid}">
+        <div class="rc-sec"><div class="rc-sec-t">ADDRESSES</div>
+          ${addresses.map(a=>`<div class="addr-pill"><div class="addr-tag ${a.type==='CURRENT'?'cur':a.type==='PAST'?'past':'pos'}">${a.type}</div><div class="addr-txt">${a.address}, ${a.city}, ${a.state} ${a.zip}</div><div class="addr-src">${a.source} · ${a.confidence}%</div></div>`).join('')||'<div style="color:var(--text3);font-size:.72rem">None found</div>'}
+        </div>
+        <div class="rc-sec"><div class="rc-sec-t">CONTACTS</div>
+          ${phones.map(p=>`<div class="cp"><span>📞</span><span class="cv">${p.number}</span><span style="font-size:.7rem;color:var(--text2)">${p.type}</span><span style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--text3)">${p.status}</span></div>`).join('')}
+          ${emails.map(e=>`<div class="cp"><span>✉️</span><span class="cv">${e.address}</span></div>`).join('')}
+          ${social.map(s=>`<div class="cp"><span>🌐</span><span style="flex:1">${s.platform}</span><span class="cv" style="cursor:pointer;font-size:.66rem" onclick="window.open('${s.searchUrl}','_blank')">Search ↗</span></div>`).join('')}
+          ${!phones.length&&!emails.length?'<div style="color:var(--text3);font-size:.72rem">None found</div>':''}
+        </div>
+        <div class="rc-sec"><div class="rc-sec-t">RELATIVES</div>
+          ${relatives.map(r=>`<div class="cp"><span>👤</span><span style="flex:1"><strong>${r.name}</strong> · ${r.relationship}</span><span style="font-family:'JetBrains Mono',monospace;font-size:.56rem;color:var(--text3)">${r.city||''},${r.state||''}</span></div>`).join('')||'<div style="color:var(--text3);font-size:.72rem">None found</div>'}
+        </div>
+        <div class="rc-sec"><div class="rc-sec-t">PROFILE</div><div style="font-size:.75rem;color:var(--text2);line-height:1.6">${records.overallProfile||'No profile data'}</div></div>
+        <div class="actions">
+          <button class="btn btn-gold" onclick="genLetter('${enc(s.fullName||'')}','${enc((addresses[0]?.address||'')+', '+(addresses[0]?.city||'')+' '+(addresses[0]?.state||''))}')">✉ Write Letter</button>
+          <button class="btn btn-green" onclick="addToPipeline('${enc(JSON.stringify({name:s.fullName,addresses,phones,emails,q}))}')">+ Pipeline</button>
+          <button class="btn btn-ghost" onclick="copyRec('${enc(JSON.stringify({...s,addresses,phones,emails,relatives,records}))}')">⎘ Copy</button>
+        </div>
+        <div id="ex_${sid}"></div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('searchResults').innerHTML=html;
+  if(subjects.length===1)document.getElementById('sr_0')?.classList.add('open');
+}
+
+// ═══════════════════════════════════════
+//  LETTER
+// ═══════════════════════════════════════
+async function genLetter(nameEnc,addrEnc){
+  const name=dec(nameEnc),addr=dec(addrEnc);
+  openSheet(`<div class="sheet-handle"></div><div class="sheet-title">✉ Generating...</div><div class="typing"><span></span><span></span><span></span></div>`);
+  const letter=await claude(`Write a professional unclaimed property finder contact letter.
+Recipient: ${name} · Address: ${addr}
+Rules: Do NOT reveal amount/state/account. Say "unclaimed funds registered in your name".
+No upfront cost. Paid on success only. Respond within 14 days.
+Sign as "Property Researcher". Under 175 words.
+Placeholders: [YOUR NAME] [YOUR EMAIL] [YOUR PHONE]. Date: ${new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}.`,600);
+  const rec={id:'l_'+Date.now(),to:name,address:addr,content:letter,date:new Date().toISOString(),type:'Initial Contact'};
+  DB.letters.unshift(rec);save();refreshLetters();refreshDash();
+  openSheet(`<div class="sheet-handle"></div><div class="sheet-title">✉ ${name}</div><div class="sheet-body">${letter}</div>
+    <div class="sheet-acts">
+      <button class="sheet-btn p" onclick="navigator.clipboard.writeText(dec('${enc(letter)}'));toast('Copied!')">⎘ Copy</button>
+      <button class="sheet-btn s" onclick="closeSheet()">Close</button>
+    </div>`);
+}
+
+// ═══════════════════════════════════════
+//  PIPELINE
+// ═══════════════════════════════════════
+function addToPipeline(dataEnc){
+  const data=JSON.parse(dec(dataEnc));
+  const a=data.addresses?.[0];
+  openSheet(`<div class="sheet-handle"></div><div class="sheet-title">+ Add to Pipeline</div>
+    <div class="inp-wrap"><span class="inp-lbl">NAME</span><input class="inp" id="pt-n" value="${data.name||''}"/></div>
+    <div class="inp-wrap"><span class="inp-lbl">LOCATION</span><input class="inp" id="pt-l" value="${a?a.city+', '+a.state:data.q?.st||''}"/></div>
+    <div class="inp-wrap"><span class="inp-lbl">AMOUNT ($)</span><input class="inp" id="pt-a" placeholder="e.g. 44208" type="number"/></div>
+    <div class="inp-wrap" style="margin-bottom:12px"><span class="inp-lbl">ACCOUNT #</span><input class="inp" id="pt-ac" placeholder="From state database"/></div>
+    <div class="stage-sel">
+      <button class="so sel" onclick="setSel(this,'found')">FOUND</button>
+      <button class="so" onclick="setSel(this,'contacted')">CONTACTED</button>
+      <button class="so" onclick="setSel(this,'agreed')">AGREED</button>
+    </div>
+    <div class="sheet-acts">
+      <button class="sheet-btn p" onclick="savePT()">Add to Pipeline</button>
+      <button class="sheet-btn s" onclick="closeSheet()">Cancel</button>
+    </div>`);
+}
+function setSel(btn,val){document.querySelectorAll('.so').forEach(b=>b.classList.remove('sel'));btn.classList.add('sel');}
+function savePT(){
+  const n=document.getElementById('pt-n')?.value.trim();
+  const l=document.getElementById('pt-l')?.value.trim();
+  const a=document.getElementById('pt-a')?.value.trim();
+  const ac=document.getElementById('pt-ac')?.value.trim();
+  const stage=document.querySelector('.so.sel')?.textContent?.toLowerCase()||'found';
+  if(!n){toast('Name required');return;}
+  const fee=a?Math.round(parseFloat(a)*.25).toLocaleString():'?';
+  const t={id:'t_'+Date.now(),name:n,location:l,amount:a?'$'+parseFloat(a).toLocaleString():'Unknown',fee,stage,acct:ac,date:new Date().toISOString()};
+  DB.targets.unshift(t);
+  const claim={id:'c_'+Date.now(),targetId:t.id,name:n,amount:t.amount,fee:t.fee,steps:['Identified','Agreement','Claim Filed','Under Review','Paid'],currentStep:0,date:new Date().toISOString()};
+  DB.claims.unshift(claim);
+  save();refreshAll();closeSheet();toast('Added to pipeline ✓');
+}
+function openAddTarget(){addToPipeline(enc(JSON.stringify({name:'',addresses:[]})));}
+function filterPipe(stage,btn){
+  pipeFilter=stage;
+  document.querySelectorAll('.pt').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  refreshPipeline();
+}
+function refreshPipeline(){
+  const stages=['found','contacted','agreed','claimed','paid'];
+  stages.forEach(s=>{const el=document.getElementById('ca-'+s);if(el)el.textContent=DB.targets.filter(t=>t.stage===s).length;});
+  document.getElementById('ca-all').textContent=DB.targets.length;
+  const filtered=pipeFilter==='all'?DB.targets:DB.targets.filter(t=>t.stage===pipeFilter);
+  const list=document.getElementById('pipelineList');
+  if(!filtered.length){list.innerHTML='<div class="empty"><span class="empty-ico">🎯</span>No targets in this stage.</div>';return;}
+  list.innerHTML=filtered.map(t=>`
+    <div class="tc" onclick="openTarget('${t.id}')">
+      <div class="tc-top">
+        <div><div class="tc-name">${t.name}</div><div class="tc-loc">${t.location||'?'}</div></div>
+        <div class="tc-amt"><div class="tc-val">${t.fee&&t.fee!=='?'?'$'+t.fee:'?'}</div><div class="tc-fee">25% fee</div></div>
+      </div>
+      <div class="tc-bot">
+        <div class="tag tag-${t.stage||'found'}">${(t.stage||'found').toUpperCase()}</div>
+        ${t.priority?`<div class="tag tag-${t.priority==='HIGH'?'hi':t.priority==='MEDIUM'?'med':'lo'}">${t.priority}</div>`:''}
+        <div class="tc-date">${new Date(t.date).toLocaleDateString()}</div>
+      </div>
+    </div>`).join('');
+}
+function openTarget(id){
+  const t=DB.targets.find(x=>x.id===id);if(!t)return;
+  openSheet(`<div class="sheet-handle"></div><div class="sheet-title">${t.name}</div>
+    <div style="font-size:.78rem;color:var(--text2);margin-bottom:14px">${t.location||''} · <span style="color:var(--green)">${t.amount}</span> · Fee: <span style="color:var(--gold)">$${t.fee}</span></div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--text2);margin-bottom:8px">UPDATE STAGE</div>
+    <div class="stage-sel" style="grid-template-columns:repeat(5,1fr)">
+      ${['found','contacted','agreed','claimed','paid'].map(s=>`<button class="so${t.stage===s?' sel':''}" onclick="updStage('${id}','${s}',this)">${s.toUpperCase().slice(0,5)}</button>`).join('')}
+    </div>
+    <div class="sheet-acts" style="margin-top:14px">
+      <button class="sheet-btn p" onclick="genLetterFromTarget('${id}')">✉ Letter</button>
+      <button class="sheet-btn d" onclick="delTarget('${id}')">Delete</button>
+      <button class="sheet-btn s" onclick="closeSheet()">Close</button>
+    </div>`);
+}
+function updStage(id,stage,btn){
+  document.querySelectorAll('.so').forEach(b=>b.classList.remove('sel'));btn.classList.add('sel');
+  const t=DB.targets.find(x=>x.id===id);
+  if(t){t.stage=stage;save();refreshAll();toast('Stage: '+stage.toUpperCase());}
+}
+function delTarget(id){
+  DB.targets=DB.targets.filter(t=>t.id!==id);
+  save();refreshAll();closeSheet();toast('Deleted');
+}
+async function genLetterFromTarget(id){
+  const t=DB.targets.find(x=>x.id===id);if(!t)return;
+  closeSheet();
+  await genLetter(enc(t.name),enc(t.location||''));
+}
+
+// ═══════════════════════════════════════
+//  DOWNLOAD
+// ═══════════════════════════════════════
+function downloadData(type){
+  let csv='',filename='';
+  if(type==='all_csv'){
+    filename='NEXUS_All_Targets.csv';
+    csv='Name,Location,Amount,Fee_25%,Stage,Priority,Account,Date\n';
+    csv+=DB.targets.map(t=>`"${t.name}","${t.location||''}","${t.amount}","$${t.fee}","${t.stage}","${t.priority||''}","${t.acct||''}","${new Date(t.date).toLocaleDateString()}"`).join('\n');
+  } else if(type==='high_csv'){
+    filename='NEXUS_High_Priority.csv';
+    const high=DB.targets.filter(t=>t.priority==='HIGH'||parseFloat((t.amount||'0').replace(/[$,]/g,''))>=5000);
+    csv='Name,Location,Amount,Fee_25%,Stage,Account,Date\n';
+    csv+=high.map(t=>`"${t.name}","${t.location||''}","${t.amount}","$${t.fee}","${t.stage}","${t.acct||''}","${new Date(t.date).toLocaleDateString()}"`).join('\n');
+  } else if(type==='letters_csv'){
+    filename='NEXUS_Letters.csv';
+    csv='Recipient,Address,Date,Type,Letter\n';
+    csv+=DB.letters.map(l=>`"${l.to}","${l.address||''}","${new Date(l.date).toLocaleDateString()}","${l.type}","${(l.content||'').replace(/"/g,"'").replace(/\n/g,' ')}"`).join('\n');
+  } else if(type==='claims_csv'){
+    filename='NEXUS_Claims.csv';
+    csv='Name,Amount,Fee,Current_Stage,Date\n';
+    csv+=DB.claims.map(c=>`"${c.name}","${c.amount}","$${c.fee}","${c.steps[c.currentStep]||''}","${new Date(c.date).toLocaleDateString()}"`).join('\n');
+  }
+  if(!csv){toast('No data to download');return;}
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=filename;a.click();
+  URL.revokeObjectURL(url);
+  toast('Downloaded: '+filename);
+}
+
+// ═══════════════════════════════════════
+//  LETTERS + CLAIMS
+// ═══════════════════════════════════════
+function refreshLetters(){
+  const list=document.getElementById('lettersList');
+  if(!DB.letters.length){list.innerHTML='<div class="empty"><span class="empty-ico">✉️</span>No letters yet.</div>';return;}
+  list.innerHTML=DB.letters.map(l=>`
+    <div class="lc" onclick="openLetter('${l.id}')">
+      <div class="lc-to">${l.to}</div>
+      <div class="lc-prev">${l.content||''}</div>
+      <div class="lc-meta"><div class="lc-date">${new Date(l.date).toLocaleDateString()}</div><div class="tag tag-found">${l.type||'Contact'}</div></div>
+    </div>`).join('');
+}
+function openLetter(id){
+  const l=DB.letters.find(x=>x.id===id);if(!l)return;
+  openSheet(`<div class="sheet-handle"></div><div class="sheet-title">✉ ${l.to}</div>
+    <div class="sheet-body">${l.content}</div>
+    <div class="sheet-acts">
+      <button class="sheet-btn p" onclick="navigator.clipboard.writeText(dec('${enc(l.content)}'));toast('Copied!')">⎘ Copy</button>
+      <button class="sheet-btn d" onclick="delLetter('${l.id}')">Delete</button>
+      <button class="sheet-btn s" onclick="closeSheet()">Close</button>
+    </div>`);
+}
+function delLetter(id){DB.letters=DB.letters.filter(l=>l.id!==id);save();refreshLetters();closeSheet();toast('Deleted');}
+
+function refreshClaims(){
+  const list=document.getElementById('claimsList');
+  if(!DB.claims.length){list.innerHTML='<div class="empty"><span class="empty-ico">📋</span>No claims yet.</div>';return;}
+  const colors=['var(--accent)','var(--gold)','var(--purple)','var(--orange)','var(--green)'];
+  list.innerHTML=DB.claims.map(c=>{
+    const pct=Math.round((c.currentStep/(c.steps.length-1))*100);
+    return`<div class="claim-c" onclick="openClaim('${c.id}')">
+      <div style="display:flex;align-items:flex-start;gap:9px">
+        <div style="flex:1"><div class="claim-name">${c.name}</div><div class="claim-meta">Amount: <span style="color:var(--green)">${c.amount}</span> · Fee: <span style="color:var(--gold)">$${c.fee}</span></div></div>
+        <div class="tag tag-${c.currentStep===c.steps.length-1?'paid':'found'}">${c.steps[c.currentStep]||'Identified'}</div>
+      </div>
+      <div class="claim-prog"><div class="claim-prog-fill" style="width:${pct}%;background:${colors[c.currentStep]||'var(--green)'}"></div></div>
+      <div class="claim-steps-row">${c.steps.map((s,i)=>`<div class="cs ${i<c.currentStep?'done':i===c.currentStep?'cur':''}">${s.slice(0,6)}</div>`).join('')}</div>
+    </div>`;
+  }).join('');
+}
+function openClaim(id){
+  const c=DB.claims.find(x=>x.id===id);if(!c)return;
+  openSheet(`<div class="sheet-handle"></div><div class="sheet-title">📋 ${c.name}</div>
+    <div style="font-size:.78rem;color:var(--text2);margin-bottom:12px">Amount: <span style="color:var(--green)">${c.amount}</span> · Fee: <span style="color:var(--gold)">$${c.fee}</span></div>
+    <div class="stage-sel" style="grid-template-columns:1fr 1fr">
+      ${c.steps.map((s,i)=>`<button class="so${c.currentStep===i?' sel':''}" onclick="updClaim('${id}',${i},this)">${s}</button>`).join('')}
+    </div>
+    <div class="sheet-acts" style="margin-top:14px">
+      <button class="sheet-btn d" onclick="delClaim('${id}')">Remove</button>
+      <button class="sheet-btn s" onclick="closeSheet()">Close</button>
+    </div>`);
+}
+function updClaim(id,step,btn){document.querySelectorAll('.so').forEach(b=>b.classList.remove('sel'));btn.classList.add('sel');const c=DB.claims.find(x=>x.id===id);if(c){c.currentStep=step;save();refreshClaims();toast('Claim updated');}}
+function delClaim(id){DB.claims=DB.claims.filter(c=>c.id!==id);save();refreshClaims();closeSheet();toast('Removed');}
+
+// ═══════════════════════════════════════
+//  HUMAN VERIFY
+// ═══════════════════════════════════════
+function humanVerify(title,msg,steps){
+  return new Promise(resolve=>{
+    verifyResolve=resolve;
+    document.getElementById('verifyContent').innerHTML=`
+      <div class="sheet-handle"></div>
+      <div class="verify-ico">⚠️</div>
+      <div class="verify-title">${title}</div>
+      <div class="verify-msg">${msg}</div>
+      <div class="vcl">${steps.map((s,i)=>`<div class="vc"><div class="vc-n">${i+1}</div><div>${s}</div></div>`).join('')}</div>
+      <div class="sheet-acts">
+        <button class="sheet-btn s" onclick="vDone(false)">Cancel</button>
+        <button class="sheet-btn p" onclick="vDone(true)">✓ Confirm & Proceed</button>
+      </div>`;
+    document.getElementById('verifyOverlay').classList.add('show');
+  });
+}
+function vDone(r){document.getElementById('verifyOverlay').classList.remove('show');if(verifyResolve){verifyResolve(r);verifyResolve=null;}}
+
+// ═══════════════════════════════════════
+//  SHEET / MODAL
+// ═══════════════════════════════════════
+function openSheet(html){document.getElementById('sheetContent').innerHTML=html;document.getElementById('sheetOverlay').classList.add('show');}
+function closeSheet(e){if(!e||e.target===document.getElementById('sheetOverlay'))document.getElementById('sheetOverlay').classList.remove('show');}
+
+// ═══════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════
+function fmt(t){return(t||'').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');}
+function enc(s){try{return encodeURIComponent(String(s));}catch(e){return '';}}
+function dec(s){try{return decodeURIComponent(String(s));}catch(e){return String(s);}}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+function copyRec(enc){const r=JSON.parse(dec(enc));const t=`NAME: ${r.fullName}\nAGE: ${r.estimatedAge}\nADDRESSES:\n${(r.addresses||[]).map(a=>`  ${a.type}: ${a.address}, ${a.city} ${a.state} ${a.zip}`).join('\n')}\nPHONES: ${(r.phones||[]).map(p=>p.number).join(', ')}\nPROFILE: ${r.records?.overallProfile||''}`;navigator.clipboard.writeText(t);toast('Record copied ✓');}
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+</script>
+</body>
+</html>
